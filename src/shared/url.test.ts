@@ -17,6 +17,12 @@ describe("normalizePublicUrl", () => {
     expect(normalizePublicUrl("https://example.com./path")).toBe("https://example.com/path");
   });
 
+  it("drops an empty query marker so one page has one resource URL", () => {
+    expect(normalizePublicUrl("https://example.com/?")).toBe("https://example.com/");
+    expect(normalizePublicUrl("https://example.com/page?#top")).toBe("https://example.com/page");
+    expect(normalizePublicUrl("https://example.com/?")).toBe(normalizePublicUrl("https://example.com/"));
+  });
+
   it("is idempotent, so the form and the API sign the same URL", () => {
     for (const input of ["https://Example.com./a#x", "https://example.com:443/b", "http://example.org"]) {
       const once = normalizePublicUrl(input);

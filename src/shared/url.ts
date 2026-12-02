@@ -26,6 +26,8 @@ export function normalizePublicUrl(input: string): string | null {
     // one host maps to one canonical resource URL (permalinks, receipts, CDX queries).
     url.hostname = host;
     url.hash = "";
+    // A bare "?" has an empty search, so it passed the check above but stayed in href.
+    url.search = "";
     // A literal * is accepted by URL parsing but is a CDX prefix wildcard, not one page.
     if (url.href.includes("*")) return null;
     return url.href;
