@@ -8,11 +8,14 @@
 
 // Separator: whitespace or a backslash line continuation.
 const SEP = String.raw`(?:\s|\\\r?\n)+`;
-// One shell word: a quoted string or a run of non-space characters.
-const WORD = String.raw`(?:"[^"\n]*"|'[^'\n]*'|\S+)`;
-// Global git options before the subcommand: -C/-c take a word; long options that take
-// a separate value (--git-dir dir); other short or long flags (-P, --no-pager, --x=y).
-const GIT_OPTION = String.raw`(?:-[Cc](?:${SEP}${WORD}|\S+)|--(?:git-dir|work-tree|namespace|config-env|exec-path|super-prefix)${SEP}${WORD}|--[\w-]+(?:=\S+)?|-[A-Za-z])`;
+// One shell word: quoted segments, backslash escapes, or other non-space characters,
+// concatenated (`user.name="Jane Doe"` is one word even though it contains a space).
+const WORD = String.raw`(?:"[^"\n]*"|'[^'\n]*'|\\[^\n]|[^\s"'\\])+`;
+// Global git options before the subcommand: -C/-c take a word (separate or attached);
+// long options that take a value (--git-dir dir / --git-dir=dir); other short or long
+// flags (-P, --no-pager, --x=y).
+const LONG_VALUE = String.raw`(?:git-dir|work-tree|namespace|config-env|exec-path|super-prefix)`;
+const GIT_OPTION = String.raw`(?:-[Cc](?:${SEP}${WORD}|${WORD})|--${LONG_VALUE}(?:${SEP}${WORD}|=${WORD})|--[\w-]+(?:=\S+)?|-[A-Za-z])`;
 // git, optionally by path and optionally quoted, then global options, then push.
 const GIT_PUSH = new RegExp(
   String.raw`(^|[^\w.-])["']?(?:\S*\/)?git["']?(?:${SEP}${GIT_OPTION})*${SEP}["']?push\b`,

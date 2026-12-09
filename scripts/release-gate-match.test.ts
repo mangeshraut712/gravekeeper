@@ -32,6 +32,11 @@ describe("isReleaseCommand", () => {
     ["git -C<dir> push", "git -C../repo push"],
     ["git -c<key>=<value> push", "git -cuser.name=ops push origin main"],
     ["gh -R<owner/repo> pr create", "gh -Rowner/repo pr create --fill"],
+    // A quoted value with a space is one shell word, so these are still pushes.
+    ["git -c quoted name with space", 'git -c user.name="Jane Doe" push'],
+    ["git -c quoted pager command", "git -c core.pager='less -R' push"],
+    ["git --git-dir quoted dir with space", 'git --git-dir=".git dir" push'],
+    ["git -C escaped space", "git -C my\\ dir push"],
     ["quoted git", '"git" push'],
     ["quoted push", "git 'push' origin"],
     ["line continuation", "git \\\npush origin main"],
