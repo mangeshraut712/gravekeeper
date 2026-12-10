@@ -111,6 +111,7 @@ export function isFixtureUrl(input: string): boolean {
     return false;
   }
   if (parsed.protocol !== 'https:') return false;
+  if (parsed.username || parsed.password || parsed.port) return false;
   if (parsed.hostname !== 'fixtures.gravekeeper.dev') return false;
   const path = parsed.pathname.replace(/\/+$/, '') || '/';
   return path === '/lantern-hill';
