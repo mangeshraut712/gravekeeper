@@ -252,7 +252,7 @@ function renderCell(inner: string): string {
   const links = [...inner.matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)];
   const hashLinks = links.filter((match) => (match[1] ?? '').startsWith('#'));
   const text = inner.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-  if (hashLinks.length >= 2 && text.length <= 120) {
+  if (hashLinks.length >= 2 && hashLinks.length === links.length && text.length <= 120) {
     const items = hashLinks
       .map((match) => {
         const href = escapeAttr(match[1] ?? '');

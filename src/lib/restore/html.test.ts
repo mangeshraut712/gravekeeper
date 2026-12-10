@@ -133,4 +133,14 @@ describe('restoreDeadHtml', () => {
     expect(header).not.toContain('<section');
     expect(restored.html).toMatch(/<main>\s*<section id="about">/);
   });
+
+  it('does not turn mixed anchor/external-link cells into nav and drop external links', () => {
+    const restored = restoreDeadHtml(`<html><head><title>T</title></head><body>
+<table border="0"><tr><td><a href="#about">About</a> | <a href="https://example.com">Ring</a> | <a href="#links">Links</a></td></tr></table>
+<a name="about"></a><b>About</b><br>Hi there<br>
+<a name="links"></a><b>Links</b><br>stuff<hr>bye</body></html>`);
+    expect(restored.html).toContain('href="https://example.com"');
+    expect(restored.html).toContain('Ring');
+    expect(restored.html).not.toContain('<nav aria-label="Page">');
+  });
 });
