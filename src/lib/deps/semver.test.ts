@@ -206,6 +206,16 @@ describe("PyPI hyphenated prereleases", () => {
     expect(classify(rangeFloor("==1.0-rc1", "pypi"), "1.0rc2", "ok", "pypi")).toBe("minor-behind");
     expect(classify(rangeFloor("==1.0-rc.1", "pypi"), "1.0rc1", "ok", "pypi")).toBe("current");
   });
+
+  it("orders PyPI pre-release dev builds before their pre-release", () => {
+    expect(parseVersion("1.0rc1.dev2", "pypi")).toEqual({ epoch: 0, release: [1, 0], pre: ["rc", 1, ".dev", 2] });
+    expect(parseVersion("1.0-rc1.dev2", "pypi")).toEqual({ epoch: 0, release: [1, 0], pre: ["rc", 1, ".dev", 2] });
+    expect(compareVersions("1.0rc1.dev2", "1.0rc1", "pypi")).toBe(-1);
+    expect(compareVersions("1.0-rc1.dev2", "1.0rc1", "pypi")).toBe(-1);
+    expect(compareVersions("1.0a1.dev2", "1.0a1", "pypi")).toBe(-1);
+    expect(compareVersions("1.0rc1.dev2", "1.0rc1.dev1", "pypi")).toBe(1);
+    expect(classify(rangeFloor("==1.0rc1.dev2", "pypi"), "1.0rc1", "ok", "pypi")).toBe("minor-behind");
+  });
 });
 
 describe("classify", () => {
