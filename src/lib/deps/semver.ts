@@ -94,8 +94,10 @@ export function parseVersion(input: string, ecosystem?: Ecosystem): ParsedVersio
     pre = [PEP440_PRE[match[4].toLowerCase()], toNumber(match[5] || "0") ?? 0];
   }
   if (match[6] !== undefined) {
-    // X.devN sorts before every pre-release of X; a pre-release's own dev is folded into it.
-    if (!pre) pre = [DEV, toNumber(match[6] || "0") ?? 0];
+    // X.devN sorts before every pre-release of X. A pre-release's own dev
+    // (e.g. 1.0rc1.dev2) sorts before that pre-release.
+    const dev: (number | string)[] = [DEV, toNumber(match[6] || "0") ?? 0];
+    pre = pre ? [...pre, ...dev] : dev;
   }
   return { epoch, release: release as number[], pre };
 }
@@ -126,6 +128,13 @@ export function compareParsed(a: ParsedVersion, b: ParsedVersion): -1 | 0 | 1 {
     const result = compareIdentifiers(a.pre[i], b.pre[i]);
     if (result !== 0) return result;
   }
+  if (a.pre.length === b.pre.length) return 0;
+  // A PEP 440 dev suffix attached to a pre-release means "dev of this pre-release",
+  // which sorts before the pre-release itself (1.0rc1.dev2 < 1.0rc1).
+  const shorter = a.pre.length < b.pre.length ? a : b;
+  const longer = a.pre.length < b.pre.length ? b : a;
+  const next = longer.pre![shorter.pre!.length];
+  if (next === DEV) return longer === a ? -1 : 1;
   return sign(a.pre.length - b.pre.length);
 }
 
