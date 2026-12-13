@@ -373,3 +373,13 @@ describe("rangeFloor uses the strongest lower bound in a comparator set (PR #7 r
     );
   });
 });
+
+it("keeps dev, bare and numeric prerelease suffixes transitive", () => {
+  const versions = ["1.0-rc1.dev2", "1.0-rc1", "1.0-rc1.0"];
+  for (const [i, a] of versions.entries()) {
+    for (const b of versions.slice(i + 1)) {
+      expect(compareVersions(a, b, "pypi")).toBe(-1);
+      expect(compareVersions(b, a, "pypi")).toBe(1);
+    }
+  }
+});

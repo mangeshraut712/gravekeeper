@@ -107,6 +107,9 @@ function sign(value: number): -1 | 0 | 1 {
 }
 
 function compareIdentifiers(a: number | string, b: number | string): -1 | 0 | 1 {
+  // A dev extension precedes the bare prefix, so it must also precede
+  // every ordinary extension of that prefix, including numeric ones.
+  if (a === DEV || b === DEV) return a === b ? 0 : a === DEV ? -1 : 1;
   if (typeof a === "number" && typeof b === "number") return sign(a - b);
   if (typeof a === "number") return -1;
   if (typeof b === "number") return 1;
