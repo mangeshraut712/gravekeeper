@@ -10,7 +10,7 @@
 const SEP = String.raw`(?:\s|\\\r?\n)+`;
 // One shell word: quoted segments, backslash escapes, or other non-space characters,
 // concatenated (`user.name="Jane Doe"` is one word even though it contains a space).
-const WORD = String.raw`(?:"[^"\n]*"|'[^'\n]*'|\\[^\n]|[^\s"'\\])+`;
+const WORD = String.raw`(?:"(?:[^"\\\n]|\\[^\n])*"|'[^'\n]*'|\\[^\n]|[^\s"'\\])+`;
 // Global git options before the subcommand: -C/-c take a word (separate or attached);
 // long options that take a value (--git-dir dir / --git-dir=dir); other short or long
 // flags (-P, --no-pager, --x=y).

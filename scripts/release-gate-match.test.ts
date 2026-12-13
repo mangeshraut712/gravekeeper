@@ -72,3 +72,7 @@ describe("commandFromEvent", () => {
     expect(commandFromEvent("[]")).toBeNull();
   });
 });
+
+it("matches a quoted git option containing an escaped quote", () => {
+  expect(isReleaseCommand(String.raw`git -c user.name="Jo \"JJ\" Smith " push`)).toBe(true);
+});
