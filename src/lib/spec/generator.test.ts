@@ -11,7 +11,7 @@
  */
 
 import * as fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Commit, DependencyAutopsy, GitHubRepoMeta, ManifestEvidence } from '@/types/index';
 import { buildAutopsy, REGISTRY_BASE } from '@/lib/deps/autopsy';
 import { generateRevivalSpec } from './generator';
@@ -560,5 +560,43 @@ describe('generateRevivalSpec — dependency autopsy', () => {
       ),
       { numRuns: 200 },
     );
+  });
+});
+
+
+describe('calendar inactivity boundaries', () => {
+  it.each([
+    ['2025-12-14T00:00:00Z', '2026-12-14T00:00:00Z', false],
+    ['2025-12-14T00:00:00Z', '2026-12-14T00:00:00.001Z', true],
+    ['2025-11-25T00:00:00Z', '2026-12-14T00:00:00Z', true],
+    ['2024-02-29T12:00:00Z', '2025-02-28T12:00:00Z', false],
+    ['2024-02-29T12:00:00Z', '2025-02-28T12:00:00.001Z', true],
+    ['2025-12-15T00:00:00Z', '2026-12-14T00:00:00Z', false],
+    ['2027-12-15T00:00:00Z', '2026-12-14T00:00:00Z', false],
+  ])('commit %s evaluated at %s has notice=%s', (authorDate, timestamp, expected) => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(timestamp));
+      const spec = generateRevivalSpec(makeMeta(), [{ ...oldCommit, authorDate }]);
+      const notice = spec.revivalSteps.find(step => step.title === 'Communicate revival intent');
+      expect(Boolean(notice)).toBe(expected);
+      if (expected) expect(notice?.description).toContain('approximately 12 months');
+      expect(spec.generatedAt).toBe(new Date(timestamp).toISOString());
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('uses one explicit clock for both the steps and generation timestamp', () => {
+    const clock = new Date('2026-12-14T00:00:00Z');
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2030-01-01T00:00:00Z'));
+      const commits = [{ ...oldCommit, authorDate: '2025-12-15T00:00:00Z' }];
+      const first = generateRevivalSpec(makeMeta(), commits, null, clock);
+      vi.setSystemTime(new Date('2031-01-01T00:00:00Z'));
+      expect(generateRevivalSpec(makeMeta(), commits, null, clock)).toEqual(first);
+      expect(first.generatedAt).toBe('2026-12-14T00:00:00.000Z');
+      expect(first.revivalSteps.some(step => step.title === 'Communicate revival intent')).toBe(false);
+      expect(clock.toISOString()).toBe('2026-12-14T00:00:00.000Z');
+    } finally { vi.useRealTimers(); }
   });
 });
