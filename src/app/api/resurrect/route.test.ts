@@ -204,7 +204,7 @@ describe("POST /api/resurrect", () => {
     expect(await verifyProof(body)).toBe(true);
   });
 
-  it("builds a verifiable revival plan for an empty GitHub repository", async () => {
+  it.each([404, 409])("builds a verifiable empty-repository revival plan with contents HTTP %i", async (contentsStatus) => {
     const url = "https://github.com/git-fixtures/empty";
     const emptyConflict = () => new Response(JSON.stringify({
       message: "Git Repository is empty.",
@@ -215,7 +215,12 @@ describe("POST /api/resurrect", () => {
       const href = String(request);
       if (href.includes("web.archive.org/cdx/")) return new Response("[]");
       if (href.includes("archive.org")) return waybackMiss(url);
-      if (href.includes("/commits") || href.includes("/contents/")) return emptyConflict();
+      if (href.includes("/commits")) return emptyConflict();
+      // GitHub's live empty fixture returns 404 for contents; also preserve the
+      // degraded path when a contents endpoint reports a conflict instead.
+      if (href.includes("/contents/")) return contentsStatus === 404
+        ? new Response(JSON.stringify({ message: "This repository is empty." }), { status: 404 })
+        : emptyConflict();
       if (href === "https://api.github.com/repos/git-fixtures/empty") {
         return {
           ...githubMetaOk(),
