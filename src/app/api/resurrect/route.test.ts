@@ -204,6 +204,49 @@ describe("POST /api/resurrect", () => {
     expect(await verifyProof(body)).toBe(true);
   });
 
+  it("builds a verifiable revival plan for an empty GitHub repository", async () => {
+    const url = "https://github.com/git-fixtures/empty";
+    const emptyConflict = () => new Response(JSON.stringify({
+      message: "Git Repository is empty.",
+      documentation_url: "https://docs.github.com/rest/commits/commits#list-commits",
+      status: "409",
+    }), { status: 409 });
+    vi.stubGlobal("fetch", vi.fn(async (request: string | URL) => {
+      const href = String(request);
+      if (href.includes("web.archive.org/cdx/")) return new Response("[]");
+      if (href.includes("archive.org")) return waybackMiss(url);
+      if (href.includes("/commits") || href.includes("/contents/")) return emptyConflict();
+      if (href === "https://api.github.com/repos/git-fixtures/empty") {
+        return {
+          ...githubMetaOk(),
+          json: async () => ({
+            ...(await githubMetaOk().json()),
+            name: "empty",
+            full_name: "git-fixtures/empty",
+            owner: { login: "git-fixtures" },
+            default_branch: "master",
+            pushed_at: "2016-08-25T12:48:02Z",
+            archived: false,
+            license: null,
+            language: null,
+          }),
+        };
+      }
+      throw new Error(`unexpected fetch: ${href}`);
+    }));
+
+    const response = await POST(jsonRequest({ url }));
+    expect(response.status).toBe(200);
+    const result = await response.json();
+    expect(result.github?.meta.fullName).toBe("git-fixtures/empty");
+    expect(result.github.commits).toEqual([]);
+    expect(result.spec).not.toBeNull();
+    expect(result.spec.revivalSteps.length).toBeGreaterThanOrEqual(3);
+    expect(result.evidence.find((entry: { receiptSeq: number }) =>
+      result.receipts[entry.receiptSeq].kind === "github-commits").body).toEqual([]);
+    expect(await verifyProof(result)).toBe(true);
+  });
+
   it("builds a full GitHub resurrection chain with a valid receipt chain", async () => {
     const url = "https://github.com/ghost/gravekeeper";
     const fetchMock = vi.fn().mockImplementation(async (req: string | URL) => {

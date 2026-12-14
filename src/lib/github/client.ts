@@ -314,6 +314,20 @@ export async function fetchCommits(
     };
   }
 
+  // GitHub reports a repository without any commits as a conflict, rather than
+  // a successful empty list. Other conflicts must still surface as failures.
+  if (response.status === 409) {
+    const conflict: unknown = await response.json().catch(() => null);
+    if (
+      conflict !== null &&
+      typeof conflict === "object" &&
+      "message" in conflict &&
+      conflict.message === "Git Repository is empty."
+    ) {
+      return { ok: true, data: [] };
+    }
+  }
+
   if (!response.ok) {
     return {
       ok: false,

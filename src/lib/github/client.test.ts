@@ -365,6 +365,32 @@ describe("fetchCommits", () => {
     expect(result.data).toHaveLength(0);
   });
 
+  it("returns no commits for GitHub's empty-repository 409 response", async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({
+      message: "Git Repository is empty.",
+      documentation_url: "https://docs.github.com/rest/commits/commits#list-commits",
+      status: "409",
+    }), { status: 409, headers: { "Content-Type": "application/json" } }));
+
+    expect(await fetchCommits("ghost", "empty-repo")).toEqual({ ok: true, data: [] });
+  });
+
+  it.each([
+    JSON.stringify({ message: "Another repository conflict." }),
+    JSON.stringify({}),
+    "null",
+    "[]",
+    '"Git Repository is empty."',
+    "<html>Upstream failure</html>",
+  ])("does not hide another 409 response: %s", async (body) => {
+    vi.mocked(fetch).mockResolvedValue(new Response(body, { status: 409 }));
+    expect(await fetchCommits("ghost", "gravekeeper")).toEqual({
+      ok: false,
+      code: "HTTP_ERROR",
+      error: "GitHub API returned HTTP 409",
+    });
+  });
+
   it("returns GITHUB_NOT_FOUND on 404", async () => {
     vi.mocked(fetch).mockResolvedValue(errorResponse(404));
 
