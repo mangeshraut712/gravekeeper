@@ -26,6 +26,8 @@ describe('Lantern Hill fixture', () => {
     expect(isFixtureUrl('https://fixtures.gravekeeper.dev/lantern-hill/?demo=1')).toBe(true);
     expect(isFixtureUrl('http://fixtures.gravekeeper.dev/lantern-hill/')).toBe(false);
     expect(isFixtureUrl('https://example.com/lantern-hill/')).toBe(false);
+    expect(isFixtureUrl('https://user@fixtures.gravekeeper.dev/lantern-hill/')).toBe(false);
+    expect(isFixtureUrl('https://fixtures.gravekeeper.dev:8443/lantern-hill/')).toBe(false);
     expect(isFixtureUrl('not a url')).toBe(false);
   });
 });
