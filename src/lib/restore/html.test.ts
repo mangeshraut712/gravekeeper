@@ -133,4 +133,9 @@ describe('restoreDeadHtml', () => {
     expect(header).not.toContain('<section');
     expect(restored.html).toMatch(/<main>\s*<section id="about">/);
   });
+
+  it('decodes entities in the title once, not twice', () => {
+    const restored = restoreDeadHtml('<html><head><title>Use &amp;lt;b&amp;gt; &amp; &quot;x&quot;</title></head><body><p>x</p></body></html>');
+    expect(restored.title).toBe('Use &lt;b&gt; & "x"');
+  });
 });
