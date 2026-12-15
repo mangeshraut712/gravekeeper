@@ -133,7 +133,11 @@ export function buildTimeline(body: unknown): EpitaphTimeline | null {
 export function timestampToIso(timestamp: string): string | null {
   if (!TIMESTAMP.test(timestamp)) return null;
   const iso = `${timestamp.slice(0, 4)}-${timestamp.slice(4, 6)}-${timestamp.slice(6, 8)}T${timestamp.slice(8, 10)}:${timestamp.slice(10, 12)}:${timestamp.slice(12, 14)}Z`;
-  return Number.isNaN(new Date(iso).getTime()) ? null : iso;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  // Date rolls impossible values (30 February, 24:00) into the next unit rather than
+  // failing, so a round-trip is what proves the fields name a real UTC date and time.
+  return date.toISOString().slice(0, 19) + "Z" === iso ? iso : null;
 }
 
 /**

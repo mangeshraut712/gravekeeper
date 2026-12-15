@@ -206,6 +206,16 @@ describe("PyPI hyphenated prereleases", () => {
     expect(classify(rangeFloor("==1.0-rc1", "pypi"), "1.0rc2", "ok", "pypi")).toBe("minor-behind");
     expect(classify(rangeFloor("==1.0-rc.1", "pypi"), "1.0rc1", "ok", "pypi")).toBe("current");
   });
+
+  it("orders PyPI pre-release dev builds before their pre-release", () => {
+    expect(parseVersion("1.0rc1.dev2", "pypi")).toEqual({ epoch: 0, release: [1, 0], pre: ["rc", 1, ".dev", 2] });
+    expect(parseVersion("1.0-rc1.dev2", "pypi")).toEqual({ epoch: 0, release: [1, 0], pre: ["rc", 1, ".dev", 2] });
+    expect(compareVersions("1.0rc1.dev2", "1.0rc1", "pypi")).toBe(-1);
+    expect(compareVersions("1.0-rc1.dev2", "1.0rc1", "pypi")).toBe(-1);
+    expect(compareVersions("1.0a1.dev2", "1.0a1", "pypi")).toBe(-1);
+    expect(compareVersions("1.0rc1.dev2", "1.0rc1.dev1", "pypi")).toBe(1);
+    expect(classify(rangeFloor("==1.0rc1.dev2", "pypi"), "1.0rc1", "ok", "pypi")).toBe("minor-behind");
+  });
 });
 
 describe("classify", () => {
@@ -362,4 +372,14 @@ describe("rangeFloor uses the strongest lower bound in a comparator set (PR #7 r
       { numRuns: 300 },
     );
   });
+});
+
+it("keeps dev, bare and numeric prerelease suffixes transitive", () => {
+  const versions = ["1.0-rc1.dev2", "1.0-rc1", "1.0-rc1.0"];
+  for (const [i, a] of versions.entries()) {
+    for (const b of versions.slice(i + 1)) {
+      expect(compareVersions(a, b, "pypi")).toBe(-1);
+      expect(compareVersions(b, a, "pypi")).toBe(1);
+    }
+  }
 });

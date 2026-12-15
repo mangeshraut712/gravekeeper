@@ -5,7 +5,7 @@
  * structured modernisation plan (RevivalSpec).
  *
  * This is a pure, synchronous function — no IO, no side effects.
- * Deterministic: same inputs always produce the same output (modulo `generatedAt`).
+ * Deterministic for the same metadata, commits, autopsy and evaluation clock.
  */
 
 import type {
@@ -245,12 +245,32 @@ function autopsyStaleDeps(autopsy: DependencyAutopsy | null): StaleDep[] {
 // Revival step builders
 // ---------------------------------------------------------------------------
 
+/** Advance in UTC, clamping a leap day or month-end to the target month. */
+function addUtcMonthsClamped(date: Date, months: number): Date {
+  const result = new Date(date.getTime());
+  const day = result.getUTCDate();
+  result.setUTCDate(1);
+  result.setUTCMonth(result.getUTCMonth() + months);
+  const end = new Date(result.getTime());
+  end.setUTCMonth(end.getUTCMonth() + 1, 0);
+  result.setUTCDate(Math.min(day, end.getUTCDate()));
+  return result;
+}
+
+function completedUtcMonths(earlier: Date, later: Date): number {
+  let months = (later.getUTCFullYear() - earlier.getUTCFullYear()) * 12
+    + later.getUTCMonth() - earlier.getUTCMonth();
+  if (months > 0 && addUtcMonthsClamped(earlier, months).getTime() > later.getTime()) months -= 1;
+  return Math.max(0, months);
+}
+
 /** Steps that apply to every repository, regardless of language/framework. */
 function defaultRevivalSteps(
   meta: GitHubRepoMeta & { language?: string | null },
   commits: Commit[],
   language: string | null,
   autopsy: DependencyAutopsy | null,
+  now: Date,
 ): RevivalStep[] {
   const steps: RevivalStep[] = [];
   let order = 1;
@@ -303,10 +323,9 @@ function defaultRevivalSteps(
   // Step 6 — Inactivity notice
   const lastCommitDate = commits[0]?.authorDate;
   if (lastCommitDate) {
-    const monthsAgo = Math.floor(
-      (Date.now() - new Date(lastCommitDate).getTime()) / (1000 * 60 * 60 * 24 * 30),
-    );
-    if (monthsAgo > 12) {
+    const lastCommit = new Date(lastCommitDate);
+    if (now.getTime() > addUtcMonthsClamped(lastCommit, 12).getTime()) {
+      const monthsAgo = completedUtcMonths(lastCommit, now);
       steps.push({
         order: order++,
         title: 'Communicate revival intent',
@@ -349,12 +368,14 @@ function defaultRevivalSteps(
  * @param meta    - Repository metadata (from fetchRepoMeta).
  * @param commits - Recent commits (from fetchCommits).
  * @param autopsy - Optional dependency autopsy; when absent the dependency step is metadata only.
+ * @param now     - Evaluation clock; captured once by default. Inactivity means strictly past the clamped UTC 12-month anniversary.
  * @returns A `RevivalSpec` — pure value, no IO.
  */
 export function generateRevivalSpec(
   meta: GitHubRepoMeta & { language?: string | null },
   commits: Commit[],
   autopsy: DependencyAutopsy | null = null,
+  now: Date = new Date(),
 ): RevivalSpec {
   const language: string | null = meta.language ?? null;
 
@@ -364,13 +385,13 @@ export function generateRevivalSpec(
 
   const detectedFramework = frameworkFromAutopsy(autopsy) ?? detectFramework(language);
   const staleDeps = [...globalStaleDeps(meta), ...autopsyStaleDeps(autopsy)];
-  const revivalSteps = defaultRevivalSteps(meta, commits, language, autopsy);
+  const revivalSteps = defaultRevivalSteps(meta, commits, language, autopsy, now);
 
   return {
     detectedLanguages,
     detectedFramework,
     staleDeps,
     revivalSteps,
-    generatedAt: new Date().toISOString(),
+    generatedAt: now.toISOString(),
   };
 }

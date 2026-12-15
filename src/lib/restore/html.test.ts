@@ -143,4 +143,9 @@ describe('restoreDeadHtml', () => {
     expect(restored.html).toContain('Ring');
     expect(restored.html).not.toContain('<nav aria-label="Page">');
   });
+
+  it('decodes entities in the title once, not twice', () => {
+    const restored = restoreDeadHtml('<html><head><title>Use &amp;lt;b&amp;gt; &amp; &quot;x&quot;</title></head><body><p>x</p></body></html>');
+    expect(restored.title).toBe('Use &lt;b&gt; & "x"');
+  });
 });
