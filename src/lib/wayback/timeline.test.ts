@@ -124,7 +124,16 @@ describe("buildTimeline", () => {
 describe("timestampToIso", () => {
   it("converts valid timestamps and rejects impossible ones", () => {
     expect(timestampToIso("19961022173245")).toBe("1996-10-22T17:32:45Z");
+    expect(timestampToIso("20240229120000")).toBe("2024-02-29T12:00:00Z");
     expect(timestampToIso("19961322173245")).toBeNull();
+  });
+
+  it("rejects calendar rollovers Date would silently normalize", () => {
+    expect(timestampToIso("19960230173245")).toBeNull();
+    expect(timestampToIso("20230229120000")).toBeNull();
+    expect(timestampToIso("20230431120000")).toBeNull();
+    expect(timestampToIso("20230101240000")).toBeNull();
+    expect(timestampToIso("20230101236000")).toBeNull();
   });
 });
 
@@ -221,6 +230,7 @@ describe("deriveCdxFallback", () => {
 
   it("does not link an impossible date or an unparseable resource", () => {
     expect(deriveCdxFallback({ limit: CDX_LIMIT, timestamps: ["20261399000000"] }, resource)).toBeNull();
+    expect(deriveCdxFallback({ limit: CDX_LIMIT, timestamps: ["20230229120000"] }, resource)).toBeNull();
     expect(deriveCdxFallback(evidence, "not a url")).toBeNull();
   });
 });
