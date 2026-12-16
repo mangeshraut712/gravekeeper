@@ -13,6 +13,12 @@ const TINY = `<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
 </body></html>`;
 
 describe('restoreDeadHtml', () => {
+  it('consumes repeated footer separators without removing preceding content', () => {
+    const restored = restoreDeadHtml('<html><body><p>Keep me</p>' + '<hr /> '.repeat(200) + 'Copyright Example</body></html>');
+    expect(restored.html).toContain('Keep me');
+    expect(restored.html).toContain('Copyright Example');
+    expect(restored.html).not.toContain('<hr');
+  });
   it('rebuilds a tiny 1990s fragment as HTML5', () => {
     const restored = restoreDeadHtml(TINY);
     expect(restored.title).toBe('Hi & Bye');

@@ -23,7 +23,7 @@ export function isValidPackageName(name: string, ecosystem: Ecosystem): boolean 
 
 export function registryUrl(ecosystem: Ecosystem, name: string): string {
   return ecosystem === "npm"
-    ? `${REGISTRY_BASE.npm}${name.replace("/", "%2F")}/latest`
+    ? `${REGISTRY_BASE.npm}${name.replaceAll("/", "%2F")}/latest`
     : `${REGISTRY_BASE.pypi}${encodeURIComponent(name)}/json`;
 }
 

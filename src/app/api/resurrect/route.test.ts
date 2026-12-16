@@ -153,7 +153,7 @@ describe("POST /api/resurrect", () => {
       vi.fn().mockImplementation(async (url) => {
         calls.push(String(url));
         controller.abort();
-        return String(url).includes("archive.org")
+        return new URL(String(url)).hostname === "archive.org"
           ? waybackMiss("https://github.com/ghost/gravekeeper")
           : githubMetaOk();
       }),
@@ -214,7 +214,7 @@ describe("POST /api/resurrect", () => {
     vi.stubGlobal("fetch", vi.fn(async (request: string | URL) => {
       const href = String(request);
       if (href.includes("web.archive.org/cdx/")) return new Response("[]");
-      if (href.includes("archive.org")) return waybackMiss(url);
+      if (new URL(href).hostname === "archive.org") return waybackMiss(url);
       if (href.includes("/commits")) return emptyConflict();
       // GitHub's live empty fixture returns 404 for contents; also preserve the
       // degraded path when a contents endpoint reports a conflict instead.
@@ -257,7 +257,7 @@ describe("POST /api/resurrect", () => {
     const fetchMock = vi.fn().mockImplementation(async (req: string | URL) => {
       const href = String(req);
       if (href.includes("web.archive.org/cdx/")) return cdxOk();
-      if (href.includes("archive.org")) return waybackOk(url);
+      if (new URL(href).hostname === "archive.org") return waybackOk(url);
       if (href.includes("/contents/")) return notFound();
       if (href.includes("/commits")) return githubCommitsOk();
       if (href.includes("/repos/")) return githubMetaOk();
@@ -306,7 +306,7 @@ describe("POST /api/resurrect", () => {
             "fetch",
             vi.fn().mockImplementation(async (req: string | URL) => {
               const href = String(req);
-              if (href.includes("archive.org")) return waybackOk(url);
+              if (new URL(href).hostname === "archive.org") return waybackOk(url);
               if (href.includes("/contents/")) return notFound();
               if (href.includes("/commits")) return githubCommitsOk();
               if (href.includes("/repos/")) {
@@ -349,7 +349,7 @@ describe("POST /api/resurrect", () => {
     }) {
       return vi.fn().mockImplementation(async (req: string | URL, init?: RequestInit) => {
         const href = String(req);
-        if (href.includes("archive.org")) return waybackMiss(repoUrl);
+        if (new URL(href).hostname === "archive.org") return waybackMiss(repoUrl);
         if (href.includes("/contents/")) {
           const file = href.split("/contents/")[1].split("?")[0];
           const text = handlers.manifest?.[file];
@@ -357,7 +357,7 @@ describe("POST /api/resurrect", () => {
         }
         if (href.includes("/commits")) return githubCommitsOk();
         if (href.includes("api.github.com/repos/")) return githubMetaOk();
-        if (href.includes("registry.npmjs.org") || href.includes("pypi.org"))
+        if (new URL(href).hostname === "registry.npmjs.org" || new URL(href).hostname === "pypi.org")
           return handlers.registry!(href, init);
         throw new Error(`unexpected fetch: ${href}`);
       });
@@ -519,7 +519,7 @@ describe("POST /api/resurrect epitaph timeline", () => {
         const href = String(req);
         calls.push(href);
         if (href.includes("web.archive.org/cdx/")) return cdx();
-        if (href.includes("archive.org")) return waybackOk(url);
+        if (new URL(href).hostname === "archive.org") return waybackOk(url);
         throw new Error(`unexpected fetch: ${href}`);
       }),
     );

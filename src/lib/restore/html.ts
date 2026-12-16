@@ -357,7 +357,17 @@ function takeFooter(
       footer: `<footer>\n<p>${escapeHtml(note)}</p>\n</footer>`,
     };
   }
-  const prefix = html.slice(0, copyAt).replace(/(?:\s|<hr\s*\/?\s*>)+$/i, '');
+  // Consume one trailing tag at a time, avoiding nested regex repetition.
+  let prefix = html.slice(0, copyAt).trimEnd();
+  while (prefix.endsWith('>')) {
+    const start = prefix.lastIndexOf('<');
+    if (start === -1) break;
+    const tag = prefix.slice(start).toLowerCase();
+    if (!tag.startsWith('<hr')) break;
+    const attrs = tag.slice(3, -1).trim();
+    if (attrs !== '' && attrs !== '/') break;
+    prefix = prefix.slice(0, start).trimEnd();
+  }
   const copyText = decodeBasic(html.slice(copyAt).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
   return {
     main: prefix,
