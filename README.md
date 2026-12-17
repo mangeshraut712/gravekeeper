@@ -8,6 +8,10 @@ Websites go dark and open-source repositories get abandoned. Someone who wants t
 - Judge guide, mapping each criterion to evidence: [docs/JUDGES.md](docs/JUDGES.md)
 - Kiroween demo: [watch the 2:37 captioned video on YouTube](https://youtu.be/MoHIWtVwOww) · [demo script](docs/DEMO_SCRIPT.md)
 
+Start with a fixture and compare its timeline with the restoration report. Check which assets were actually recovered before reusing a page.
+
+[Fixture guide](FIXTURES.md) · [Restoration process](docs/REVIVAL_KIT.md) · [Release checks](docs/RELEASE_CHECKLIST.md) · [All guides](docs/README.md)
+
 ## Try it in 60 seconds
 
 On the live app, no account or install needed:
