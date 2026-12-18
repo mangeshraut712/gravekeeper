@@ -175,3 +175,5 @@ The build uses the installed Next.js version's npm security-advisory check. A re
 ## License and third-party services
 
 MIT; see [LICENSE](LICENSE). The graveyard illustration is original inline SVG. System fonts avoid external font requests. GitHub, Internet Archive, npm and PyPI data, repositories, and snapshots remain subject to their respective rights and licenses. Review a repository's license before copying or reviving it.
+
+[Repository guide](REPOSITORY_GUIDE.md) · [Contributing](CONTRIBUTING.md) · [Agent instructions](AGENTS.md)
