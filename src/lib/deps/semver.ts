@@ -231,10 +231,16 @@ function npmFloor(spec: string): string | null {
   return lowest;
 }
 
-/** True when a PEP 440 prefix (e.g. 1.* → [1]) covers this version. */
-function pypiPrefixCovers(prefix: number[], version: string): boolean {
+type PyPiPrefix = Pick<ParsedVersion, "epoch" | "release">;
+
+function pypiPrefix(raw: string): PyPiPrefix | null {
+  const match = /^((?:\d+!)?\d+(?:\.\d+)*)\.\*$/.exec(raw);
+  return match ? parseVersion(match[1], "pypi") : null;
+}
+
+function pypiPrefixCovers({ epoch, release: prefix }: PyPiPrefix, version: string): boolean {
   const parsed = parseVersion(version, "pypi");
-  if (!parsed || parsed.epoch !== 0) return false;
+  if (!parsed || parsed.epoch !== epoch) return false;
   for (let i = 0; i < prefix.length; i++) {
     if ((parsed.release[i] ?? 0) !== prefix[i]) return false;
   }
@@ -242,19 +248,19 @@ function pypiPrefixCovers(prefix: number[], version: string): boolean {
 }
 
 /** Lowest version after a prefix exclusion: 1.* → 2.0, 1.2.* → 1.3. */
-function pypiBumpPastPrefix(prefix: number[]): string | null {
+function pypiBumpPastPrefix({ epoch, release: prefix }: PyPiPrefix): string | null {
   if (!prefix.length) return null;
   const next = [...prefix];
   next[next.length - 1] += 1;
   while (next.length < 2) next.push(0);
-  const floor = next.join(".");
+  const floor = (epoch ? `${epoch}!` : "") + next.join(".");
   return parseVersion(floor) ? floor : null;
 }
 
 function pypiFloor(spec: string): string | null {
   let highest: string | null = null;
-  const prefixes: number[][] = [];
-  const equalityPrefixes: number[][] = [];
+  const prefixes: PyPiPrefix[] = [];
+  const equalityPrefixes: PyPiPrefix[] = [];
   const exactExclusions: string[] = [];
   const exactPins: string[] = [];
   for (const clause of spec.replace(/^\(|\)$/g, "").split(",")) {
@@ -266,11 +272,8 @@ function pypiFloor(spec: string): string | null {
       if (!parseVersion(floor, "pypi")) continue;
       const wildcardEquality = (lower[1] === "==" || lower[1] === "===") && /\.\*$/.test(rawVersion);
       if (wildcardEquality) {
-        const match = /^(\d+(?:\.\d+)*)\.\*$/.exec(rawVersion);
-        if (match) {
-          const parts = match[1].split(".").map(Number);
-          if (parts.every((n) => Number.isSafeInteger(n))) equalityPrefixes.push(parts);
-        }
+        const prefix = pypiPrefix(rawVersion);
+        if (prefix) equalityPrefixes.push(prefix);
       } else if (lower[1] === "==" || lower[1] === "===") {
         exactPins.push(floor);
       }
@@ -280,10 +283,9 @@ function pypiFloor(spec: string): string | null {
     const excluded = /^!=\s*(\S+)$/.exec(text);
     if (!excluded) continue;
     const raw = excluded[1];
-    const prefix = /^(\d+(?:\.\d+)*)\.\*$/.exec(raw);
+    const prefix = pypiPrefix(raw);
     if (prefix) {
-      const parts = prefix[1].split(".").map(Number);
-      if (parts.every((n) => Number.isSafeInteger(n))) prefixes.push(parts);
+      prefixes.push(prefix);
       continue;
     }
     if (parseVersion(raw.replace(/\.\*$/, ""), "pypi")) exactExclusions.push(raw.replace(/\.\*$/, ""));
