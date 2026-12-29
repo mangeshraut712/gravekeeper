@@ -233,6 +233,36 @@ describe("project dependency key spelling", () => {
     ]);
   });
 
+  it.each(['"""', "'''"])("ignores example headers and keys inside %s strings", (quote) => {
+    const text = [
+      "[tool.docs]",
+      "notes = " + quote,
+      '[ "project" ]',
+      '"dependencies" = ["example-only"]',
+      quote,
+      "[project]",
+      "description = " + quote,
+      "'dependencies' = ['another-example']",
+      "[tool.example]",
+      quote,
+      'dependencies = ["real>=2"]',
+    ].join("\n");
+    expect(ok(parsePyprojectToml(text)).packages).toEqual([
+      { name: "real", spec: ">=2", group: "project" },
+    ]);
+  });
+
+  it("ignores quote delimiters in comments and single-line strings", () => {
+    const text = [
+      "# '''",
+      "example = '\"\"\"'",
+      '[project] # """',
+      'description = "a quote \\" and # inside"',
+      'dependencies = ["real"]',
+    ].join("\n");
+    expect(ok(parsePyprojectToml(text)).packages.map((pkg) => pkg.name)).toEqual(["real"]);
+  });
+
   it("ignores similarly named tables and keys", () => {
     const text = [
       '["project.optional-dependencies"]',

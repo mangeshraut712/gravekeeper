@@ -203,8 +203,40 @@ function readStringArray(text: string, start: number): string[] | null {
   return null;
 }
 
+/** Keep example tables and assignments in multiline strings out of the key scan. */
+function projectLines(text: string): string[] {
+  let multiline = "";
+  return text.split(/\r?\n/).map((line) => {
+    const inside = multiline !== "";
+    let quote = multiline;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (!quote) {
+        if (c === "#") break;
+        if (c !== '"' && c !== "'") continue;
+        quote = c;
+        if (line.startsWith(c.repeat(3), i)) {
+          multiline = c;
+          i += 2;
+        }
+      } else if (quote === '"' && c === "\\") {
+        i++; // Escaped quotes do not close a basic string.
+      } else if (c === quote) {
+        if (multiline) {
+          if (!line.startsWith(quote.repeat(3), i)) continue;
+          // TOML permits one or two literal quotes just before the delimiter.
+          while (line[i + 1] === quote) i++;
+          multiline = "";
+        }
+        quote = "";
+      }
+    }
+    return inside ? "" : line;
+  });
+}
+
 export function parsePyprojectToml(text: string): Result<ParsedManifest> {
-  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const lines = projectLines(text.replace(/^\uFEFF/, ""));
   const header = lines.findIndex((line) =>
     /^[ \t]*\[[ \t]*(?:project|"project"|'project')[ \t]*\][ \t]*(?:#.*)?$/.test(line),
   );
