@@ -215,6 +215,37 @@ describe("repeated PyPI requirements", () => {
   });
 });
 
+describe("project dependency key spelling", () => {
+  it.each([
+    ["[ project ]", "dependencies"],
+    ['["project"]', "dependencies"],
+    ["[project]", "'dependencies'"],
+    ["[ 'project' ] # metadata", '"dependencies"'],
+  ])("reads %s with %s", (header, key) => {
+    const text = [
+      header,
+      key + ' = ["httpx>=0.24"]',
+      "[project.optional-dependencies]",
+      'dev = ["pytest"]',
+    ].join("\r\n");
+    expect(ok(parsePyprojectToml(text)).packages).toEqual([
+      { name: "httpx", spec: ">=0.24", group: "project" },
+    ]);
+  });
+
+  it("ignores similarly named tables and keys", () => {
+    const text = [
+      '["project.optional-dependencies"]',
+      '"dependencies" = ["wrong"]',
+      "[project]",
+      '"dependencies.dev" = ["wrong"]',
+      '["tool"."project"]',
+      'dependencies = ["wrong"]',
+    ].join("\n");
+    expect(ok(parsePyprojectToml(text)).packages).toEqual([]);
+  });
+});
+
 describe("parsePyprojectToml", () => {
   it("reads only [project].dependencies, including extras with brackets", () => {
     const text = `

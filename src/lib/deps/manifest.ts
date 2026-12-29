@@ -205,14 +205,16 @@ function readStringArray(text: string, start: number): string[] | null {
 
 export function parsePyprojectToml(text: string): Result<ParsedManifest> {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
-  const header = lines.findIndex((line) => /^\s*\[project\]\s*(#.*)?$/.test(line));
+  const header = lines.findIndex((line) =>
+    /^[ \t]*\[[ \t]*(?:project|"project"|'project')[ \t]*\][ \t]*(?:#.*)?$/.test(line),
+  );
   if (header === -1) return { ok: true, data: finish("pypi", [], 0) };
   let end = lines.findIndex((line, index) => index > header && /^\s*\[/.test(line));
   if (end === -1) end = lines.length;
   const table = lines.slice(header + 1, end).join("\n");
   // Horizontal whitespace only: `\s*` with the m flag crosses newlines and is O(n^2)
   // on a table of blank lines. TOML keeps a key, `=` and the opening `[` on one line.
-  const key = /^[ \t]*dependencies[ \t]*=[ \t]*\[/m.exec(table);
+  const key = /^[ \t]*(?:dependencies|"dependencies"|'dependencies')[ \t]*=[ \t]*\[/m.exec(table);
   if (!key) return { ok: true, data: finish("pypi", [], 0) };
   const entries = readStringArray(table, key.index + key[0].length - 1);
   if (!entries) return parseError("pyproject.toml [project].dependencies is not a string array.");
