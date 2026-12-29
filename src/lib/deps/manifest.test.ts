@@ -263,6 +263,20 @@ describe("project dependency key spelling", () => {
     expect(ok(parsePyprojectToml(text)).packages.map((pkg) => pkg.name)).toEqual(["real"]);
   });
 
+  it.each(['"""', "'''"])("preserves a multiline %s dependency and the next item", (quote) => {
+    const text = [
+      "[project]",
+      'dependencies = [' + quote + "requests>=2",
+      quote + ', "httpx"]',
+    ].join("\r\n");
+    const data = ok(parsePyprojectToml(text));
+    expect(data.packages).toEqual([
+      { name: "requests", spec: ">=2", group: "project" },
+      { name: "httpx", spec: "", group: "project" },
+    ]);
+    expect(data.skippedLines).toBe(0);
+  });
+
   it("ignores similarly named tables and keys", () => {
     const text = [
       '["project.optional-dependencies"]',
