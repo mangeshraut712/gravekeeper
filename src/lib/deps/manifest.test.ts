@@ -215,6 +215,81 @@ describe("repeated PyPI requirements", () => {
   });
 });
 
+describe("project dependency key spelling", () => {
+  it.each([
+    ["[ project ]", "dependencies"],
+    ['["project"]', "dependencies"],
+    ["[project]", "'dependencies'"],
+    ["[ 'project' ] # metadata", '"dependencies"'],
+  ])("reads %s with %s", (header, key) => {
+    const text = [
+      header,
+      key + ' = ["httpx>=0.24"]',
+      "[project.optional-dependencies]",
+      'dev = ["pytest"]',
+    ].join("\r\n");
+    expect(ok(parsePyprojectToml(text)).packages).toEqual([
+      { name: "httpx", spec: ">=0.24", group: "project" },
+    ]);
+  });
+
+  it.each(['"""', "'''"])("ignores example headers and keys inside %s strings", (quote) => {
+    const text = [
+      "[tool.docs]",
+      "notes = " + quote,
+      '[ "project" ]',
+      '"dependencies" = ["example-only"]',
+      quote,
+      "[project]",
+      "description = " + quote,
+      "'dependencies' = ['another-example']",
+      "[tool.example]",
+      quote,
+      'dependencies = ["real>=2"]',
+    ].join("\n");
+    expect(ok(parsePyprojectToml(text)).packages).toEqual([
+      { name: "real", spec: ">=2", group: "project" },
+    ]);
+  });
+
+  it("ignores quote delimiters in comments and single-line strings", () => {
+    const text = [
+      "# '''",
+      "example = '\"\"\"'",
+      '[project] # """',
+      'description = "a quote \\" and # inside"',
+      'dependencies = ["real"]',
+    ].join("\n");
+    expect(ok(parsePyprojectToml(text)).packages.map((pkg) => pkg.name)).toEqual(["real"]);
+  });
+
+  it.each(['"""', "'''"])("preserves a multiline %s dependency and the next item", (quote) => {
+    const text = [
+      "[project]",
+      'dependencies = [' + quote + "requests>=2",
+      quote + ', "httpx"]',
+    ].join("\r\n");
+    const data = ok(parsePyprojectToml(text));
+    expect(data.packages).toEqual([
+      { name: "requests", spec: ">=2", group: "project" },
+      { name: "httpx", spec: "", group: "project" },
+    ]);
+    expect(data.skippedLines).toBe(0);
+  });
+
+  it("ignores similarly named tables and keys", () => {
+    const text = [
+      '["project.optional-dependencies"]',
+      '"dependencies" = ["wrong"]',
+      "[project]",
+      '"dependencies.dev" = ["wrong"]',
+      '["tool"."project"]',
+      'dependencies = ["wrong"]',
+    ].join("\n");
+    expect(ok(parsePyprojectToml(text)).packages).toEqual([]);
+  });
+});
+
 describe("parsePyprojectToml", () => {
   it("reads only [project].dependencies, including extras with brackets", () => {
     const text = `

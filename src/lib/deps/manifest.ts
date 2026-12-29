@@ -187,13 +187,15 @@ function readStringArray(text: string, start: number): string[] | null {
     }
     if (char === '"' || char === "'") {
       let value = "";
-      i++;
-      while (i < text.length && text[i] !== char) {
+      const delimiter = text.startsWith(char.repeat(3), i) ? char.repeat(3) : char;
+      i += delimiter.length;
+      while (i < text.length && !text.startsWith(delimiter, i)) {
         if (char === '"' && text[i] === "\\" && i + 1 < text.length) i++;
         value += text[i];
         i++;
       }
       if (i >= text.length) return null;
+      i += delimiter.length - 1;
       values.push(value);
     } else if (!/[\s,]/.test(char)) {
       return null; // inline tables or bare values are not supported
@@ -203,18 +205,53 @@ function readStringArray(text: string, start: number): string[] | null {
   return null;
 }
 
+/** Keep example tables and assignments in multiline strings out of the key scan. */
+function projectLines(source: string[]): string[] {
+  let multiline = "";
+  return source.map((line) => {
+    const inside = multiline !== "";
+    let quote = multiline;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (!quote) {
+        if (c === "#") break;
+        if (c !== '"' && c !== "'") continue;
+        quote = c;
+        if (line.startsWith(c.repeat(3), i)) {
+          multiline = c;
+          i += 2;
+        }
+      } else if (quote === '"' && c === "\\") {
+        i++; // Escaped quotes do not close a basic string.
+      } else if (c === quote) {
+        if (multiline) {
+          if (!line.startsWith(quote.repeat(3), i)) continue;
+          // TOML permits one or two literal quotes just before the delimiter.
+          while (line[i + 1] === quote) i++;
+          multiline = "";
+        }
+        quote = "";
+      }
+    }
+    return inside ? "" : line;
+  });
+}
+
 export function parsePyprojectToml(text: string): Result<ParsedManifest> {
-  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
-  const header = lines.findIndex((line) => /^\s*\[project\]\s*(#.*)?$/.test(line));
+  const source = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const lines = projectLines(source);
+  const header = lines.findIndex((line) =>
+    /^[ \t]*\[[ \t]*(?:project|"project"|'project')[ \t]*\][ \t]*(?:#.*)?$/.test(line),
+  );
   if (header === -1) return { ok: true, data: finish("pypi", [], 0) };
   let end = lines.findIndex((line, index) => index > header && /^\s*\[/.test(line));
   if (end === -1) end = lines.length;
-  const table = lines.slice(header + 1, end).join("\n");
-  // Horizontal whitespace only: `\s*` with the m flag crosses newlines and is O(n^2)
-  // on a table of blank lines. TOML keeps a key, `=` and the opening `[` on one line.
-  const key = /^[ \t]*dependencies[ \t]*=[ \t]*\[/m.exec(table);
-  if (!key) return { ok: true, data: finish("pypi", [], 0) };
-  const entries = readStringArray(table, key.index + key[0].length - 1);
+  // Only locate the assignment in the filtered lines. Multiline array
+  // elements need their original content, including the closing delimiter.
+  const key = /^[ \t]*(?:dependencies|"dependencies"|'dependencies')[ \t]*=[ \t]*\[/;
+  const index = lines.findIndex((line, i) => i > header && i < end && key.test(line));
+  if (index === -1) return { ok: true, data: finish("pypi", [], 0) };
+  const entries = readStringArray(source.slice(index, end).join("\n"), source[index].indexOf("["));
   if (!entries) return parseError("pyproject.toml [project].dependencies is not a string array.");
   const all: DeclaredDependency[] = [];
   const skipped = { n: 0 };
